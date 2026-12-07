@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  MAHASISWA
+  SUPIR
+  ADMIN
+}
+
+enum StatusVerifikasi {
+  PENDING
+  DISETUJUI
+  DITOLAK
+}
+
+enum TripStatus {
+  TERSEDIA
+  PENUH
+  SELESAI
+  DIBATALKAN
+}
+
+enum BookingStatus {
+  AKTIF
+  DIBATALKAN
+}
+
+model User {
+  id               Int               @id @default(autoincrement())
+  nama             String
+  email            String            @unique
+  passwordHash     String
+  noHp             String
+  role             Role
+  nim              String?
+  fotoKpm          String?           @db.LongText
+  fotoKtp          String?           @db.LongText
+  spesifikasiMobil String?           @db.Text
+  statusVerifikasi StatusVerifikasi?
+  createdAt        DateTime          @default(now())
+
+  trips         Trip[]         @relation("DriverTrips")
+  bookings      Booking[]
+  notifications Notification[]
+}
+
+model Trip {
+  id             Int        @id @default(autoincrement())
+  driverId       Int
+  titikJemput    String
+  titikTujuan    String
+  waktuBerangkat DateTime
+  tarif          Int
+  totalKursi     Int
+  kursiTersedia  Int
+  status         TripStatus @default(TERSEDIA)
+  createdAt      DateTime   @default(now())
+
+  driver   User      @relation("DriverTrips", fields: [driverId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([waktuBerangkat, titikJemput, status])
+  @@index([driverId])
+}
+
+model Booking {
+  id                   Int           @id @default(autoincrement())
+  tripId               Int
+  userId               Int
+  jumlahKursi          Int
+  titikJemputPenumpang String
+  status               BookingStatus @default(AKTIF)
+  createdAt            DateTime      @default(now())
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@index([userId])
+}
+
+model Notification {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  pesan       String   @db.Text
+  sudahDibaca Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

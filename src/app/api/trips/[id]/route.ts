@@ -1,4 +1,4 @@
-import { BookingStatus, Role, TripStatus } from "@prisma/client";
+import { BookingStatus, PaymentStatus, Role, TripStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
 import {
   ApiError,
@@ -7,6 +7,8 @@ import {
   requireRole,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { expireStaleBookings } from "@/lib/services/booking";
+import { catatRefund } from "@/lib/services/ledger";
 import { tripIdParamSchema, updateTripSchema } from "@/lib/validations/trip";
 
 type LockedTripRow = {
@@ -27,6 +29,7 @@ export async function GET(
 ) {
   try {
     const user = await requireRole(Role.MAHASISWA, Role.SUPIR, Role.ADMIN);
+    await expireStaleBookings();
     const resolvedParams = await params;
     const tripId = tripIdParamSchema.parse(resolvedParams.id);
 
@@ -54,7 +57,9 @@ export async function GET(
             where: {
               tripId,
               userId: user.id,
-              status: BookingStatus.AKTIF,
+              status: {
+                in: [BookingStatus.MENUNGGU_BAYAR, BookingStatus.LUNAS],
+              },
             },
           })
         : null;
@@ -111,22 +116,66 @@ export async function PATCH(
       const activeBookings = await tx.booking.findMany({
         where: {
           tripId,
-          status: BookingStatus.AKTIF,
+          status: {
+            in: [BookingStatus.MENUNGGU_BAYAR, BookingStatus.LUNAS],
+          },
         },
         select: {
           id: true,
           userId: true,
           jumlahKursi: true,
+          totalBayar: true,
+          komisi: true,
+          bagianSupir: true,
+          status: true,
         },
       });
 
       // Cabang 1: Pembatalan perjalanan oleh supir
       if (input.status === "DIBATALKAN") {
         if (activeBookings.length > 0) {
+          for (const booking of activeBookings) {
+            if (booking.status === BookingStatus.LUNAS) {
+              await catatRefund(
+                {
+                  bookingId: booking.id,
+                  driverId: trip.driverId,
+                  totalBayar: booking.totalBayar,
+                  komisi: booking.komisi,
+                  bagianSupir: booking.bagianSupir,
+                  keterangan: `Refund pembatalan trip #${tripId} oleh supir`,
+                },
+                tx
+              );
+              await tx.payment.updateMany({
+                where: {
+                  bookingId: booking.id,
+                  status: PaymentStatus.BERHASIL,
+                },
+                data: {
+                  status: PaymentStatus.DIREFUND,
+                  refundedAt: new Date(),
+                },
+              });
+            } else {
+              await tx.payment.updateMany({
+                where: {
+                  bookingId: booking.id,
+                  status: PaymentStatus.MENUNGGU,
+                },
+                data: {
+                  status: PaymentStatus.KEDALUWARSA,
+                },
+              });
+            }
+          }
+
           await tx.booking.updateMany({
             where: {
               tripId,
-              status: BookingStatus.AKTIF,
+              status: {
+                in: [BookingStatus.MENUNGGU_BAYAR, BookingStatus.LUNAS],
+              },
             },
             data: {
               status: BookingStatus.DIBATALKAN,

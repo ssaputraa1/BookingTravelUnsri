@@ -19,7 +19,13 @@ export async function GET() {
       include: {
         bookings: {
           where: {
-            status: BookingStatus.AKTIF,
+            status: {
+              in: [
+                BookingStatus.MENUNGGU_BAYAR,
+                BookingStatus.LUNAS,
+                BookingStatus.SELESAI,
+              ],
+            },
           },
           select: {
             id: true,

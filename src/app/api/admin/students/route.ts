@@ -42,8 +42,11 @@ export async function GET(request: Request) {
     const formatted = students.map(({ bookings, ...student }) => ({
       ...student,
       totalBookings: bookings.length,
-      activeBookings: bookings.filter((b) => b.status === BookingStatus.AKTIF)
-        .length,
+      activeBookings: bookings.filter(
+        (b) =>
+          b.status === BookingStatus.MENUNGGU_BAYAR ||
+          b.status === BookingStatus.LUNAS
+      ).length,
     }));
 
     return NextResponse.json({ students: formatted }, { status: 200 });

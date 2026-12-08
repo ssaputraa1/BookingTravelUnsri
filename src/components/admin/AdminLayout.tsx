@@ -31,6 +31,11 @@ export function AdminLayout({
       code: "MHS",
     },
     {
+      href: "/admin/keuangan",
+      label: "Keuangan & Saldo",
+      code: "KAS",
+    },
+    {
       href: "/admin/profile",
       label: "Profil Saya",
       code: "PROFIL",

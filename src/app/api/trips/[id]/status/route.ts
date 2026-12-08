@@ -1,12 +1,7 @@
-import { Role, TripStatus } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { NextResponse } from "next/server";
-import {
-  ApiError,
-  handleApiError,
-  parseJsonBody,
-  requireRole,
-} from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { handleApiError, parseJsonBody, requireRole } from "@/lib/auth";
+import { ubahStatusTripSupir } from "@/lib/services/keuangan";
 import {
   tripIdParamSchema,
   updateTripStatusSchema,
@@ -24,47 +19,22 @@ export async function PATCH(
     const rawBody = await parseJsonBody(request);
     const { status } = updateTripStatusSchema.parse(rawBody);
 
-    const existingTrip = await prisma.trip.findUnique({
-      where: { id: tripId },
-      select: {
-        id: true,
-        driverId: true,
-        status: true,
-      },
-    });
-
-    if (!existingTrip) {
-      throw new ApiError(404, "Perjalanan tidak ditemukan.");
-    }
-
-    if (existingTrip.driverId !== user.id) {
-      throw new ApiError(
-        403,
-        "Anda hanya dapat mengubah status perjalanan milik sendiri."
-      );
-    }
-
-    if (
-      existingTrip.status === TripStatus.DIBATALKAN ||
-      existingTrip.status === TripStatus.SELESAI
-    ) {
-      throw new ApiError(
-        400,
-        `Status perjalanan yang sudah ${existingTrip.status} tidak dapat diubah lagi.`
-      );
-    }
-
-    const updatedTrip = await prisma.trip.update({
-      where: { id: tripId },
-      data: {
-        status,
-      },
+    const result = await ubahStatusTripSupir({
+      tripId,
+      driverId: user.id,
+      status,
     });
 
     return NextResponse.json(
       {
-        message: `Status perjalanan berhasil diubah menjadi ${status}.`,
-        trip: updatedTrip,
+        message: result.alreadyUpdated
+          ? `Perjalanan sudah berstatus ${status}.`
+          : status === "SELESAI"
+          ? `Perjalanan selesai. ${result.settledBookingsCount} booking lunas telah dicairkan ke saldo tersedia.`
+          : `Status perjalanan berhasil diubah menjadi ${status}.`,
+        alreadyUpdated: result.alreadyUpdated,
+        settledBookingsCount: result.settledBookingsCount,
+        trip: result.trip,
       },
       { status: 200 }
     );

@@ -10,6 +10,7 @@ export type MobileNavIconKey =
   | "search"
   | "bookings"
   | "history"
+  | "wallet"
   | "bell"
   | "profile";
 
@@ -112,6 +113,22 @@ function NavIcon({ iconKey }: { iconKey: MobileNavIconKey }) {
             strokeLinecap="round"
             strokeLinejoin="round"
             d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+      );
+    case "wallet":
+      return (
+        <svg
+          className="w-5 h-5"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={1.9}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3"
           />
         </svg>
       );
@@ -218,10 +235,11 @@ export function MobileLayout({
   const formattedBadge = unreadCount > 99 ? "99+" : String(unreadCount);
 
   return (
-    <div className="min-h-screen w-full bg-[#ECE7DC] flex justify-center sm:py-5 sm:px-4">
-      <div className="w-full max-w-[440px] min-h-screen sm:min-h-[calc(100vh-2.5rem)] bg-cream sm:rounded-[30px] sm:border sm:border-[#D9D1C1] sm:shadow-xl flex flex-col relative overflow-hidden">
+    <div className="min-h-[100dvh] w-full bg-[#ECE7DC] flex justify-center sm:py-5 sm:px-4">
+      {/* overflow-clip (bukan overflow-hidden) agar header & navbar bawah tetap sticky terhadap viewport */}
+      <div className="w-full max-w-[440px] min-h-[100dvh] sm:min-h-[calc(100dvh-2.5rem)] bg-cream sm:rounded-[30px] sm:border sm:border-[#D9D1C1] sm:shadow-xl flex flex-col relative overflow-clip">
         {/* Header Bingkai HP */}
-        <header className="sticky top-0 z-20 bg-forest text-cream-card px-5 pt-4 pb-4 shadow-sm">
+        <header className="sticky top-0 z-30 bg-forest text-cream-card px-4 sm:px-5 pt-4 pb-4 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[10px] uppercase tracking-widest text-emerald-200/85">
               {roleLabel} • UNSRI TRAVEL
@@ -271,13 +289,13 @@ export function MobileLayout({
         </header>
 
         {/* Konten Utama */}
-        <main className="flex-1 px-4 py-4 pb-24">{children}</main>
+        <main className="flex-1 min-w-0 px-3 sm:px-4 py-4 pb-6">{children}</main>
 
         {/* Navigasi Bawah */}
         {navItems.length > 0 && (
           <nav
             aria-label="Navigasi bawah"
-            className="sticky bottom-0 z-20 bg-cream-card/95 backdrop-blur border-t border-cream-border px-2.5 py-2"
+            className="sticky bottom-0 z-30 bg-cream-card/95 backdrop-blur border-t border-cream-border px-2 sm:px-2.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
           >
             <div
               className="grid gap-1"

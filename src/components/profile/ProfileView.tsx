@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { VehicleSpecDisplay } from "@/components/driver/VehicleSpecDisplay";
 
 export type ProfileUser = {
   id: number;
@@ -119,13 +120,11 @@ export function ProfileView({
           )}
 
           {user.role === "SUPIR" && (
-            <div className="bg-cream rounded-xl p-3 sm:col-span-2">
+            <div className="sm:col-span-2 space-y-2 pt-1">
               <p className="font-mono text-[9px] uppercase tracking-wider text-stone-500">
                 Spesifikasi Mobil
               </p>
-              <p className="mt-0.5 text-xs font-semibold text-stone-900">
-                {user.spesifikasiMobil || "Belum dilengkapi"}
-              </p>
+              <VehicleSpecDisplay spec={user.spesifikasiMobil} />
             </div>
           )}
         </div>

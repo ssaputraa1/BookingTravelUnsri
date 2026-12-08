@@ -48,6 +48,11 @@ export default async function DriverRouteLayout({
       iconKey: "history",
     },
     {
+      href: "/supir/saldo",
+      label: "Saldo",
+      iconKey: "wallet",
+    },
+    {
       href: "/driver/profile",
       label: "Profil",
       iconKey: "profile",
@@ -67,7 +72,10 @@ export default async function DriverRouteLayout({
       userName={user.nama}
       notificationHref="/driver/notifications"
       statusBadge={{
-        text: user.statusVerifikasi ?? "PENDING",
+        text:
+          user.statusVerifikasi === StatusVerifikasi.DISETUJUI
+            ? "TERVERIFIKASI"
+            : user.statusVerifikasi ?? "PENDING",
         tone: statusTone,
       }}
       navItems={navItems}

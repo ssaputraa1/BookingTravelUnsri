@@ -19,11 +19,11 @@ type DriverTripItem = {
 };
 
 export function formatRupiah(nominal: number): string {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
+  const bulat = Math.round(Number.isFinite(nominal) ? nominal : 0);
+  const absFormatted = new Intl.NumberFormat("id-ID", {
     maximumFractionDigits: 0,
-  }).format(nominal);
+  }).format(Math.abs(bulat));
+  return bulat < 0 ? `-Rp${absFormatted}` : `Rp${absFormatted}`;
 }
 
 export function formatWaktuJadwal(iso: string): string {

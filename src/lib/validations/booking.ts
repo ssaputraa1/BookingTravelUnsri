@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONFIG } from "@/lib/config";
 
 export const createBookingSchema = z.object({
   tripId: z.coerce
@@ -15,7 +16,9 @@ export const createBookingSchema = z.object({
     })
     .int("Jumlah kursi harus bilangan bulat")
     .min(1, "Minimal memesan 1 kursi")
-    .max(3, "Maksimal memesan 3 kursi per booking"),
+    .refine((val) => val <= CONFIG.MAX_SEATS_PER_BOOKING, {
+      message: `Maksimal memesan ${CONFIG.MAX_SEATS_PER_BOOKING} kursi per booking`,
+    }),
   titikJemputPenumpang: z
     .string({ required_error: "Titik jemput penumpang wajib diisi" })
     .trim()

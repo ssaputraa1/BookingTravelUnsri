@@ -38,7 +38,7 @@ export function DriverVerificationNotice({
         dari Admin. Fitur memposting perjalanan baru akan otomatis terbuka
         setelah akun Anda berstatus{" "}
         <span className="font-mono text-[11px] font-semibold text-forest">
-          DISETUJUI
+          TERVERIFIKASI
         </span>
         .
       </p>

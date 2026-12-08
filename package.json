@@ -10,7 +10,9 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
-    "test:concurrency": "tsx scripts/test-booking-concurrency.ts"
+    "test:concurrency": "tsx scripts/test-booking-concurrency.ts",
+    "test:payment": "tsx scripts/test-payment-flow.ts",
+    "test:settlement": "tsx scripts/test-settlement-withdrawal.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -9,7 +9,12 @@ import {
 } from "@/components/driver/DriverTripList";
 
 type TripStatus = "TERSEDIA" | "PENUH" | "SELESAI" | "DIBATALKAN";
-type BookingStatus = "AKTIF" | "DIBATALKAN";
+type BookingStatus =
+  | "MENUNGGU_BAYAR"
+  | "LUNAS"
+  | "SELESAI"
+  | "DIBATALKAN"
+  | "KEDALUWARSA";
 
 type TripDetailData = {
   id: number;
@@ -237,7 +242,12 @@ export function DriverTripDetail({ tripId }: { tripId: string }) {
     );
   }
 
-  const activeBookings = bookings.filter((b) => b.status === "AKTIF");
+  const activeBookings = bookings.filter(
+    (b) =>
+      b.status === "MENUNGGU_BAYAR" ||
+      b.status === "LUNAS" ||
+      b.status === "SELESAI"
+  );
   const kursiTerisi = trip.totalKursi - trip.kursiTersedia;
   const canModify = trip.status === "TERSEDIA" || trip.status === "PENUH";
 
@@ -487,12 +497,23 @@ export function DriverTripDetail({ tripId }: { tripId: string }) {
         ) : (
           <div className="space-y-2.5">
             {bookings.map((booking) => {
-              const isCancelled = booking.status === "DIBATALKAN";
+              const isInactive =
+                booking.status === "DIBATALKAN" ||
+                booking.status === "KEDALUWARSA";
+              const badgeCls =
+                booking.status === "DIBATALKAN"
+                  ? "bg-red-100 text-red-800"
+                  : booking.status === "KEDALUWARSA"
+                  ? "bg-stone-200 text-stone-700"
+                  : booking.status === "MENUNGGU_BAYAR"
+                  ? "bg-amber-100 text-amber-900"
+                  : "bg-emerald-100 text-emerald-900";
+
               return (
                 <div
                   key={booking.id}
                   className={`rounded-xl border p-3 space-y-1.5 ${
-                    isCancelled
+                    isInactive
                       ? "bg-stone-100/70 border-stone-200 opacity-75"
                       : "bg-cream/60 border-cream-border"
                   }`}
@@ -514,11 +535,7 @@ export function DriverTripDetail({ tripId }: { tripId: string }) {
                         {booking.jumlahKursi} Kursi
                       </span>
                       <span
-                        className={`font-mono text-[9px] font-semibold uppercase px-2 py-0.5 rounded-full ${
-                          isCancelled
-                            ? "bg-red-100 text-red-800"
-                            : "bg-emerald-100 text-emerald-900"
-                        }`}
+                        className={`font-mono text-[9px] font-semibold uppercase px-2 py-0.5 rounded-full ${badgeCls}`}
                       >
                         {booking.status}
                       </span>

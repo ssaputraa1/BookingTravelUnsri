@@ -27,8 +27,32 @@ enum TripStatus {
 }
 
 enum BookingStatus {
-  AKTIF
+  MENUNGGU_BAYAR
+  LUNAS
+  SELESAI
   DIBATALKAN
+  KEDALUWARSA
+}
+
+enum PaymentStatus {
+  MENUNGGU
+  BERHASIL
+  KEDALUWARSA
+  DIREFUND
+}
+
+enum LedgerAccount {
+  PLATFORM_KAS
+  SUPIR_TERTAHAN
+  SUPIR_TERSEDIA
+  KOMISI_TERTAHAN
+  KOMISI_PLATFORM
+}
+
+enum WithdrawalStatus {
+  DIAJUKAN
+  DISETUJUI
+  DITOLAK
 }
 
 model User {
@@ -45,9 +69,12 @@ model User {
   statusVerifikasi StatusVerifikasi?
   createdAt        DateTime          @default(now())
 
-  trips         Trip[]         @relation("DriverTrips")
-  bookings      Booking[]
-  notifications Notification[]
+  trips                Trip[]         @relation("DriverTrips")
+  bookings             Booking[]
+  notifications        Notification[]
+  ledgerEntries        LedgerEntry[]  @relation("DriverLedgerEntries")
+  withdrawals          Withdrawal[]   @relation("DriverWithdrawals")
+  processedWithdrawals Withdrawal[]   @relation("AdminProcessedWithdrawals")
 }
 
 model Trip {
@@ -75,14 +102,70 @@ model Booking {
   userId               Int
   jumlahKursi          Int
   titikJemputPenumpang String
-  status               BookingStatus @default(AKTIF)
+  hargaPerKursi        Int
+  totalBayar           Int
+  komisi               Int
+  bagianSupir          Int
+  status               BookingStatus @default(MENUNGGU_BAYAR)
+  expiresAt            DateTime
   createdAt            DateTime      @default(now())
 
-  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip          Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payment       Payment?
+  ledgerEntries LedgerEntry[]
 
-  @@index([tripId])
+  @@index([tripId, userId, status])
   @@index([userId])
+  @@index([status, expiresAt])
+}
+
+model Payment {
+  id         Int           @id @default(autoincrement())
+  bookingId  Int           @unique
+  kodeQris   String
+  nominal    Int
+  status     PaymentStatus @default(MENUNGGU)
+  paidAt     DateTime?
+  refundedAt DateTime?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model Withdrawal {
+  id            Int              @id @default(autoincrement())
+  driverId      Int
+  jumlah        Int
+  status        WithdrawalStatus @default(DIAJUKAN)
+  requestedAt   DateTime         @default(now())
+  processedAt   DateTime?
+  processedById Int?
+
+  driver        User          @relation("DriverWithdrawals", fields: [driverId], references: [id], onDelete: Cascade)
+  processedBy   User?         @relation("AdminProcessedWithdrawals", fields: [processedById], references: [id], onDelete: SetNull)
+  ledgerEntries LedgerEntry[]
+
+  @@index([driverId, status])
+}
+
+model LedgerEntry {
+  id           Int           @id @default(autoincrement())
+  akun         LedgerAccount
+  driverId     Int?
+  bookingId    Int?
+  withdrawalId Int?
+  jumlah       Int
+  keterangan   String        @db.VarChar(255)
+  createdAt    DateTime      @default(now())
+
+  driver     User?       @relation("DriverLedgerEntries", fields: [driverId], references: [id], onDelete: Restrict)
+  booking    Booking?    @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  withdrawal Withdrawal? @relation(fields: [withdrawalId], references: [id], onDelete: Restrict)
+
+  @@index([akun, driverId, bookingId])
+  @@index([driverId])
+  @@index([bookingId])
+  @@index([withdrawalId])
 }
 
 model Notification {

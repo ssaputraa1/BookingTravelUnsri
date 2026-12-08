@@ -48,7 +48,10 @@ export function AuthPortalCard({
   const [regNim, setRegNim] = useState("");
   const [regFotoKpm, setRegFotoKpm] = useState<string>("");
   const [regFotoKtp, setRegFotoKtp] = useState<string>("");
-  const [regSpesifikasiMobil, setRegSpesifikasiMobil] = useState("");
+  const [regMerkMobil, setRegMerkMobil] = useState("");
+  const [regWarnaMobil, setRegWarnaMobil] = useState("");
+  const [regPlatNomor, setRegPlatNomor] = useState("");
+  const [regJumlahKursiMobil, setRegJumlahKursiMobil] = useState("7");
   const [processingImage, setProcessingImage] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -121,17 +124,26 @@ export function AuthPortalCard({
       return;
     }
 
+    let combinedSpesifikasiMobil: string | undefined = undefined;
     if (regRole === "SUPIR") {
       if (!regFotoKtp) {
         setErrorMessage("Silakan unggah foto KTP terlebih dahulu.");
         return;
       }
-      if (regSpesifikasiMobil.trim().length < 5) {
+      if (
+        regMerkMobil.trim().length < 2 ||
+        regWarnaMobil.trim().length < 2 ||
+        regPlatNomor.trim().length < 4 ||
+        Number(regJumlahKursiMobil) < 1
+      ) {
         setErrorMessage(
-          "Isi spesifikasi mobil lengkap (mis. Toyota Avanza Putih, BG 1234 AB, 7 kursi)."
+          "Lengkapi merk mobil, warna, plat nomor (BG), dan jumlah kursi."
         );
         return;
       }
+      combinedSpesifikasiMobil = `${regMerkMobil.trim()} • ${regWarnaMobil.trim()} • ${regPlatNomor
+        .trim()
+        .toUpperCase()} • ${Number(regJumlahKursiMobil)} Kursi`;
     }
 
     setLoading(true);
@@ -149,8 +161,7 @@ export function AuthPortalCard({
           nim: regRole === "MAHASISWA" ? regNim.trim() : undefined,
           fotoKpm: regRole === "MAHASISWA" ? regFotoKpm : undefined,
           fotoKtp: regRole === "SUPIR" ? regFotoKtp : undefined,
-          spesifikasiMobil:
-            regRole === "SUPIR" ? regSpesifikasiMobil.trim() : undefined,
+          spesifikasiMobil: combinedSpesifikasiMobil,
         }),
       });
       const data = await response.json();
@@ -194,7 +205,7 @@ export function AuthPortalCard({
             Booking Travel Unsri
           </h1>
           <p className="mt-1 text-xs text-emerald-100/80 leading-relaxed">
-            Penghubung real-time mahasiswa & supir travel terverifikasi untuk
+            Penghubung Real-time Mahasiswa & Supir Travel terverifikasi untuk
             rute Palembang ↔ Kampus Indralaya.
           </p>
         </div>
@@ -249,11 +260,10 @@ export function AuthPortalCard({
                     setErrorMessage(null);
                     setTab("login");
                   }}
-                  className={`py-2 rounded-lg text-xs font-semibold transition-colors ${
-                    tab === "login"
+                  className={`py-2 rounded-lg text-xs font-semibold transition-colors ${tab === "login"
                       ? "bg-forest text-white shadow-sm"
                       : "text-stone-600 hover:text-stone-900"
-                  }`}
+                    }`}
                 >
                   Masuk Akun
                 </button>
@@ -263,11 +273,10 @@ export function AuthPortalCard({
                     setErrorMessage(null);
                     setTab("register");
                   }}
-                  className={`py-2 rounded-lg text-xs font-semibold transition-colors ${
-                    tab === "register"
+                  className={`py-2 rounded-lg text-xs font-semibold transition-colors ${tab === "register"
                       ? "bg-forest text-white shadow-sm"
                       : "text-stone-600 hover:text-stone-900"
-                  }`}
+                    }`}
                 >
                   Daftar Baru
                 </button>
@@ -346,11 +355,10 @@ export function AuthPortalCard({
                             setErrorMessage(null);
                             setRegRole(roleOption);
                           }}
-                          className={`py-2 rounded-xl font-mono text-xs font-semibold border transition-colors ${
-                            regRole === roleOption
+                          className={`py-2 rounded-xl font-mono text-xs font-semibold border transition-colors ${regRole === roleOption
                               ? "bg-forest text-white border-forest"
                               : "bg-white text-stone-700 border-cream-border"
-                          }`}
+                            }`}
                         >
                           {roleOption}
                         </button>
@@ -468,24 +476,83 @@ export function AuthPortalCard({
                     </>
                   ) : (
                     <>
-                      <div>
-                        <label
-                          htmlFor="reg-spesifikasi-mobil"
-                          className="block font-mono text-[10px] uppercase tracking-wider text-stone-600 mb-1"
-                        >
+                      <div className="space-y-2.5 pt-1">
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-forest font-semibold">
                           Spesifikasi Mobil (Wajib)
-                        </label>
-                        <textarea
-                          id="reg-spesifikasi-mobil"
-                          rows={2}
-                          required
-                          value={regSpesifikasiMobil}
-                          onChange={(e) =>
-                            setRegSpesifikasiMobil(e.target.value)
-                          }
-                          placeholder="Contoh: Toyota Avanza Putih • BG 1234 AB • 7 Kursi • AC"
-                          className="w-full px-3.5 py-2 rounded-xl border border-cream-border bg-white text-xs"
-                        />
+                        </span>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label
+                              htmlFor="reg-merk-mobil"
+                              className="block font-mono text-[9px] uppercase tracking-wider text-stone-500 mb-1"
+                            >
+                              Merk & Tipe
+                            </label>
+                            <input
+                              id="reg-merk-mobil"
+                              type="text"
+                              required
+                              value={regMerkMobil}
+                              onChange={(e) => setRegMerkMobil(e.target.value)}
+                              placeholder="Toyota Avanza"
+                              className="w-full px-3 py-2 rounded-xl border border-cream-border bg-white text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="reg-warna-mobil"
+                              className="block font-mono text-[9px] uppercase tracking-wider text-stone-500 mb-1"
+                            >
+                              Warna
+                            </label>
+                            <input
+                              id="reg-warna-mobil"
+                              type="text"
+                              required
+                              value={regWarnaMobil}
+                              onChange={(e) => setRegWarnaMobil(e.target.value)}
+                              placeholder="Putih"
+                              className="w-full px-3 py-2 rounded-xl border border-cream-border bg-white text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="reg-plat-nomor"
+                              className="block font-mono text-[9px] uppercase tracking-wider text-stone-500 mb-1"
+                            >
+                              Plat Nomor (BG)
+                            </label>
+                            <input
+                              id="reg-plat-nomor"
+                              type="text"
+                              required
+                              value={regPlatNomor}
+                              onChange={(e) => setRegPlatNomor(e.target.value)}
+                              placeholder="BG 1234 AB"
+                              className="w-full px-3 py-2 rounded-xl border border-cream-border bg-white font-mono text-xs uppercase"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="reg-jumlah-kursi"
+                              className="block font-mono text-[9px] uppercase tracking-wider text-stone-500 mb-1"
+                            >
+                              Jumlah Kursi
+                            </label>
+                            <input
+                              id="reg-jumlah-kursi"
+                              type="number"
+                              min={1}
+                              max={20}
+                              required
+                              value={regJumlahKursiMobil}
+                              onChange={(e) =>
+                                setRegJumlahKursiMobil(e.target.value)
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-cream-border bg-white font-mono text-xs"
+                            />
+                          </div>
+                        </div>
                       </div>
 
                       <div>
@@ -524,8 +591,8 @@ export function AuthPortalCard({
                     {processingImage
                       ? "Memproses Foto..."
                       : loading
-                      ? "Mendaftarkan..."
-                      : "Daftar & Masuk"}
+                        ? "Mendaftarkan..."
+                        : "Daftar & Masuk"}
                   </button>
                 </form>
               )}

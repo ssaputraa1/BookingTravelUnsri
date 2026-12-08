@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { VehicleSpecDisplay } from "@/components/driver/VehicleSpecDisplay";
 import { extractApiError } from "@/lib/client-error";
 
 type StatusVerifikasi = "PENDING" | "DISETUJUI" | "DITOLAK";
@@ -310,11 +311,10 @@ export function DriverVerificationTable() {
                         </p>
                       </td>
                       <td className="py-3.5 px-5 text-xs text-stone-700 max-w-xs">
-                        {driver.spesifikasiMobil || (
-                          <span className="text-stone-400 italic">
-                            Belum diisi
-                          </span>
-                        )}
+                        <VehicleSpecDisplay
+                          spec={driver.spesifikasiMobil}
+                          compact
+                        />
                       </td>
                       <td className="py-3.5 px-5 text-xs text-stone-600 whitespace-nowrap">
                         {formatTanggal(driver.createdAt)}
@@ -398,14 +398,11 @@ export function DriverVerificationTable() {
                 </div>
               </div>
 
-              <div className="bg-cream rounded-xl p-3 text-xs">
-                <p className="font-mono text-[9px] uppercase text-stone-500">
+              <div className="space-y-1.5">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-stone-600">
                   Spesifikasi Mobil
                 </p>
-                <p className="mt-0.5 font-semibold text-stone-900">
-                  {inspectedDriver.spesifikasiMobil ||
-                    "Belum ada data spesifikasi mobil."}
-                </p>
+                <VehicleSpecDisplay spec={inspectedDriver.spesifikasiMobil} />
               </div>
 
               <div className="space-y-1.5">

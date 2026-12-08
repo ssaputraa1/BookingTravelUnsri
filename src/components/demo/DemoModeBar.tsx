@@ -107,7 +107,7 @@ export function DemoModeBar({
     }
 
     const confirmed = window.confirm(
-      "Reset seluruh data demo ke kondisi awal seed? Seluruh perubahan trip, verifikasi, dan booking baru akan dikembalikan seperti semula."
+      "Reset seluruh data demo ke kondisi awal seed (termasuk trip, booking, pembayaran, penarikan, dan ledger)?"
     );
     if (!confirmed) return;
 
@@ -138,6 +138,17 @@ export function DemoModeBar({
         return;
       }
 
+      const currentPath = window.location.pathname;
+      const isDynamicIdRoute =
+        /^\/booking\/\d+/.test(currentPath) ||
+        /^\/student\/trips\/\d+/.test(currentPath) ||
+        /^\/driver\/trips\/\d+/.test(currentPath);
+
+      if (isDynamicIdRoute && activeDemoRole && activeDemoRole in DEMO_ACCOUNTS) {
+        window.location.href = DEMO_ACCOUNTS[activeDemoRole].redirectTo;
+        return;
+      }
+
       window.location.reload();
     } catch {
       setStatusMessage({
@@ -154,13 +165,10 @@ export function DemoModeBar({
   return (
     // DEMO ONLY: Bar atas khusus DEMO_MODE=true
     <div className="w-full bg-forest-dark text-cream-card border-b border-white/15 px-4 py-2 text-xs z-50">
-      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
           <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-amber-400 text-stone-950">
             MODE DEMO
-          </span>
-          <span className="text-[11px] text-emerald-100/85 hidden sm:inline">
-            Pindah cepat antar-role menggunakan API login asli
           </span>
         </div>
 
@@ -197,7 +205,7 @@ export function DemoModeBar({
 
       {statusMessage && (
         <div
-          className={`max-w-6xl mx-auto mt-1.5 px-2.5 py-1 rounded text-[11px] font-medium ${
+          className={`w-full mt-1.5 px-2.5 py-1 rounded text-[11px] font-medium ${
             statusMessage.type === "error"
               ? "bg-red-500/20 text-red-100 border border-red-400/30"
               : "bg-emerald-500/20 text-emerald-100 border border-emerald-400/30"

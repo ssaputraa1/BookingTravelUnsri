@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
   formatRupiah,
@@ -9,7 +10,12 @@ import {
 import { extractApiError } from "@/lib/client-error";
 
 type TripStatus = "TERSEDIA" | "PENUH" | "SELESAI" | "DIBATALKAN";
-type BookingStatus = "AKTIF" | "DIBATALKAN";
+type BookingStatus =
+  | "MENUNGGU_BAYAR"
+  | "LUNAS"
+  | "SELESAI"
+  | "DIBATALKAN"
+  | "KEDALUWARSA";
 
 type StudentTripDetailData = {
   id: number;
@@ -34,7 +40,10 @@ type ActiveBookingData = {
   userId: number;
   jumlahKursi: number;
   titikJemputPenumpang: string;
+  hargaPerKursi: number;
+  totalBayar: number;
   status: BookingStatus;
+  expiresAt: string;
   createdAt: string;
 };
 
@@ -74,6 +83,7 @@ function getInitials(nama: string): string {
 }
 
 export function StudentTripDetail({ tripId }: { tripId: string }) {
+  const router = useRouter();
   const [trip, setTrip] = useState<StudentTripDetailData | null>(null);
   const [myActiveBooking, setMyActiveBooking] =
     useState<ActiveBookingData | null>(null);
@@ -87,6 +97,7 @@ export function StudentTripDetail({ tripId }: { tripId: string }) {
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
+    payBookingId?: number;
   } | null>(null);
 
   const loadTrip = useCallback(async () => {
@@ -152,9 +163,14 @@ export function StudentTripDetail({ tripId }: { tripId: string }) {
       setTitikJemputPenumpang("");
       setFeedback({
         type: "success",
-        text: `${data.message} Notifikasi telah dikirim ke Anda dan supir.`,
+        text: `${data.message} Silakan selesaikan pembayaran sebelum batas waktu.`,
+        payBookingId: data.booking?.id,
       });
       window.dispatchEvent(new Event("notifications:updated"));
+      if (data.booking?.id) {
+        router.push(`/booking/${data.booking.id}/bayar`);
+        return;
+      }
       await loadTrip();
     } catch {
       setFeedback({
@@ -169,8 +185,11 @@ export function StudentTripDetail({ tripId }: { tripId: string }) {
   async function handleCancelBooking() {
     if (!myActiveBooking) return;
 
+    const isLunas = myActiveBooking.status === "LUNAS";
     const confirmed = window.confirm(
-      `Yakin ingin membatalkan booking ${myActiveBooking.jumlahKursi} kursi pada perjalanan ini?`
+      isLunas
+        ? `Yakin ingin membatalkan booking ${myActiveBooking.jumlahKursi} kursi dan melakukan refund penuh?`
+        : `Yakin ingin membatalkan booking ${myActiveBooking.jumlahKursi} kursi ini?`
     );
     if (!confirmed) return;
 
@@ -245,7 +264,7 @@ export function StudentTripDetail({ tripId }: { tripId: string }) {
   );
   const msUntilDeparture = new Date(trip.waktuBerangkat).getTime() - Date.now();
   const isUpcoming = msUntilDeparture > 0;
-  const canCancelByTime = msUntilDeparture > TWO_HOURS_MS;
+  const canCancelLunasByTime = msUntilDeparture > TWO_HOURS_MS;
   const maxSelectableSeats = Math.min(3, trip.kursiTersedia);
   const canBook =
     !myActiveBooking &&
@@ -265,20 +284,30 @@ export function StudentTripDetail({ tripId }: { tripId: string }) {
       {/* Pesan Umpan Balik Booking / Pembatalan */}
       {feedback && (
         <div
-          className={`p-3.5 rounded-xl border text-xs font-medium flex items-start justify-between gap-2 ${
+          className={`p-3.5 rounded-xl border text-xs font-medium space-y-2 ${
             feedback.type === "success"
               ? "bg-emerald-50 border-emerald-200 text-emerald-900"
               : "bg-red-50 border-red-200 text-red-800"
           }`}
         >
-          <span>{feedback.text}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="font-mono text-[10px] underline shrink-0"
-          >
-            Tutup
-          </button>
+          <div className="flex items-start justify-between gap-2">
+            <span>{feedback.text}</span>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              className="font-mono text-[10px] underline shrink-0"
+            >
+              Tutup
+            </button>
+          </div>
+          {feedback.payBookingId && (
+            <Link
+              href={`/booking/${feedback.payBookingId}/bayar`}
+              className="inline-block font-mono text-[11px] font-semibold text-forest underline"
+            >
+              Buka Halaman Pembayaran →
+            </Link>
+          )}
         </div>
       )}
 
@@ -398,15 +427,30 @@ export function StudentTripDetail({ tripId }: { tripId: string }) {
         </div>
       </section>
 
-      {/* Kartu Booking Aktif + Tombol Batalkan ATAU Form Booking Baru */}
+      {/* Kartu Booking Aktif (MENUNGGU_BAYAR / LUNAS) ATAU Form Booking Baru */}
       {myActiveBooking ? (
-        <section className="bg-cream-card border border-emerald-200 rounded-2xl p-4 shadow-sm space-y-3.5">
+        <section
+          className={`bg-cream-card border rounded-2xl p-4 shadow-sm space-y-3.5 ${
+            myActiveBooking.status === "MENUNGGU_BAYAR"
+              ? "border-amber-300"
+              : "border-emerald-200"
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-forest">
               BOOKING AKTIF ANDA
             </span>
-            <span className="font-mono text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200">
-              AKTIF • #{myActiveBooking.id}
+            <span
+              className={`font-mono text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                myActiveBooking.status === "MENUNGGU_BAYAR"
+                  ? "bg-amber-100 text-amber-900 border-amber-200"
+                  : "bg-emerald-100 text-emerald-900 border-emerald-200"
+              }`}
+            >
+              {myActiveBooking.status === "MENUNGGU_BAYAR"
+                ? "MENUNGGU BAYAR"
+                : "LUNAS"}{" "}
+              • #{myActiveBooking.id}
             </span>
           </div>
 
@@ -418,11 +462,23 @@ export function StudentTripDetail({ tripId }: { tripId: string }) {
               </span>
             </div>
             <div className="flex items-center justify-between text-xs">
-              <span className="text-stone-600">Total Estimasi Tarif</span>
+              <span className="text-stone-600">Total Pembayaran</span>
               <span className="font-bold text-forest">
-                {formatRupiah(trip.tarif * myActiveBooking.jumlahKursi)}
+                {formatRupiah(
+                  myActiveBooking.totalBayar ??
+                    trip.tarif * myActiveBooking.jumlahKursi
+                )}
               </span>
             </div>
+            {myActiveBooking.status === "MENUNGGU_BAYAR" &&
+              myActiveBooking.expiresAt && (
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-stone-600">Batas Waktu Bayar</span>
+                  <span className="font-mono font-semibold text-amber-800">
+                    {formatJamWib(myActiveBooking.expiresAt)} WIB
+                  </span>
+                </div>
+              )}
             <div className="pt-1.5 border-t border-cream-border">
               <p className="font-mono text-[9px] uppercase tracking-wider text-stone-400">
                 Titik Jemput Anda
@@ -433,10 +489,19 @@ export function StudentTripDetail({ tripId }: { tripId: string }) {
             </div>
           </div>
 
-          {!canCancelByTime && (
+          {myActiveBooking.status === "MENUNGGU_BAYAR" && (
+            <Link
+              href={`/booking/${myActiveBooking.id}/bayar`}
+              className="block w-full py-3 px-4 rounded-xl bg-forest hover:bg-forest-dark text-white text-center text-sm font-semibold transition-colors shadow-sm"
+            >
+              Lanjut ke Halaman Pembayaran →
+            </Link>
+          )}
+
+          {myActiveBooking.status === "LUNAS" && !canCancelLunasByTime && (
             <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
-              Pembatalan tidak lagi tersedia karena waktu keberangkatan kurang
-              dari atau sama dengan 2 jam lagi.
+              Pembatalan &amp; refund tidak lagi tersedia karena waktu
+              keberangkatan kurang dari atau sama dengan 2 jam lagi.
             </p>
           )}
 
@@ -444,14 +509,18 @@ export function StudentTripDetail({ tripId }: { tripId: string }) {
             type="button"
             disabled={
               submitting ||
-              !canCancelByTime ||
               trip.status === "SELESAI" ||
-              trip.status === "DIBATALKAN"
+              trip.status === "DIBATALKAN" ||
+              (myActiveBooking.status === "LUNAS" && !canCancelLunasByTime)
             }
             onClick={handleCancelBooking}
             className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-semibold transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            {submitting ? "Memproses Pembatalan..." : "Batalkan Booking"}
+            {submitting
+              ? "Memproses Pembatalan..."
+              : myActiveBooking.status === "LUNAS"
+              ? "Batalkan & Refund Penuh"
+              : "Batalkan Booking"}
           </button>
         </section>
       ) : canBook ? (
@@ -532,7 +601,9 @@ export function StudentTripDetail({ tripId }: { tripId: string }) {
             disabled={submitting}
             className="w-full py-3 px-4 rounded-xl bg-forest hover:bg-forest-dark text-white text-sm font-semibold transition-colors disabled:opacity-50 shadow-sm"
           >
-            {submitting ? "Memproses Booking..." : "Booking Kursi Sekarang"}
+            {submitting
+              ? "Memproses Booking..."
+              : "Booking & Lanjut ke Pembayaran"}
           </button>
         </form>
       ) : (

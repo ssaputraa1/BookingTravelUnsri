@@ -9,7 +9,13 @@ import {
 } from "@/components/driver/DriverTripList";
 
 type TripStatus = "TERSEDIA" | "PENUH" | "SELESAI" | "DIBATALKAN";
-type BookingStatus = "AKTIF" | "DIBATALKAN";
+type BookingStatus =
+  | "MENUNGGU_BAYAR"
+  | "LUNAS"
+  | "SELESAI"
+  | "DIBATALKAN"
+  | "KEDALUWARSA";
+type PaymentStatus = "MENUNGGU" | "BERHASIL" | "KEDALUWARSA" | "DIREFUND";
 type BookingFilter = "SEMUA" | "AKTIF" | "RIWAYAT";
 
 type StudentBookingItem = {
@@ -18,8 +24,19 @@ type StudentBookingItem = {
   userId: number;
   jumlahKursi: number;
   titikJemputPenumpang: string;
+  hargaPerKursi?: number;
+  totalBayar?: number;
   status: BookingStatus;
+  expiresAt?: string;
   createdAt: string;
+  payment?: {
+    id: number;
+    kodeQris: string;
+    nominal: number;
+    status: PaymentStatus;
+    paidAt: string | null;
+    refundedAt: string | null;
+  } | null;
   trip: {
     id: number;
     titikJemput: string;
@@ -39,6 +56,78 @@ type StudentBookingItem = {
 };
 
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+
+function BookingStatusPill({ status }: { status: BookingStatus }) {
+  const styles: Record<BookingStatus, { label: string; cls: string }> = {
+    MENUNGGU_BAYAR: {
+      label: "MENUNGGU BAYAR",
+      cls: "bg-amber-100 text-amber-900 border-amber-200",
+    },
+    LUNAS: {
+      label: "LUNAS",
+      cls: "bg-emerald-100 text-emerald-900 border-emerald-200",
+    },
+    SELESAI: {
+      label: "SELESAI",
+      cls: "bg-stone-200 text-stone-800 border-stone-300",
+    },
+    DIBATALKAN: {
+      label: "DIBATALKAN",
+      cls: "bg-red-100 text-red-900 border-red-200",
+    },
+    KEDALUWARSA: {
+      label: "KEDALUWARSA",
+      cls: "bg-stone-200 text-stone-700 border-stone-300",
+    },
+  };
+
+  const item = styles[status];
+  return (
+    <span
+      className={`font-mono text-[10px] font-semibold uppercase px-2.5 py-0.5 rounded-full border ${item.cls}`}
+    >
+      {item.label}
+    </span>
+  );
+}
+
+function PaymentStatusPill({ status }: { status: PaymentStatus }) {
+  const styles: Record<PaymentStatus, { label: string; cls: string }> = {
+    MENUNGGU: {
+      label: "BAYAR: MENUNGGU",
+      cls: "bg-amber-50 text-amber-800 border-amber-200",
+    },
+    BERHASIL: {
+      label: "BAYAR: BERHASIL",
+      cls: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    },
+    DIREFUND: {
+      label: "BAYAR: DIREFUND",
+      cls: "bg-sky-50 text-sky-900 border-sky-200",
+    },
+    KEDALUWARSA: {
+      label: "BAYAR: KEDALUWARSA",
+      cls: "bg-stone-100 text-stone-600 border-stone-300",
+    },
+  };
+
+  const item = styles[status];
+  return (
+    <span
+      className={`font-mono text-[9px] font-semibold uppercase px-2 py-0.5 rounded-full border ${item.cls}`}
+    >
+      {item.label}
+    </span>
+  );
+}
+
+function isBookingOngoingActive(b: StudentBookingItem): boolean {
+  return (
+    (b.status === "MENUNGGU_BAYAR" || b.status === "LUNAS") &&
+    b.trip.status !== "SELESAI" &&
+    b.trip.status !== "DIBATALKAN"
+  );
+}
 
 export function StudentBookingHistory() {
   const [bookings, setBookings] = useState<StudentBookingItem[]>([]);
@@ -80,8 +169,11 @@ export function StudentBookingHistory() {
   }, [loadBookings]);
 
   async function handleCancel(booking: StudentBookingItem) {
+    const isLunas = booking.status === "LUNAS";
     const confirmed = window.confirm(
-      `Yakin ingin membatalkan booking ${booking.jumlahKursi} kursi untuk rute ${booking.trip.titikJemput} → ${booking.trip.titikTujuan}?`
+      isLunas
+        ? `Yakin ingin membatalkan booking ${booking.jumlahKursi} kursi untuk rute ${booking.trip.titikJemput} → ${booking.trip.titikTujuan} dan melakukan refund penuh?`
+        : `Yakin ingin membatalkan booking ${booking.jumlahKursi} kursi untuk rute ${booking.trip.titikJemput} → ${booking.trip.titikTujuan}?`
     );
     if (!confirmed) return;
 
@@ -104,7 +196,9 @@ export function StudentBookingHistory() {
 
       setFeedback({
         type: "success",
-        text: `${data.message} Kursi telah dikembalikan.`,
+        text: isLunas
+          ? `${data.message} Kursi dikembalikan dan pembayaran direfund penuh.`
+          : `${data.message} Kursi telah dikembalikan.`,
       });
       window.dispatchEvent(new Event("notifications:updated"));
       await loadBookings();
@@ -119,22 +213,13 @@ export function StudentBookingHistory() {
   }
 
   const filteredBookings = bookings.filter((b) => {
-    const isOngoingActive =
-      b.status === "AKTIF" &&
-      b.trip.status !== "SELESAI" &&
-      b.trip.status !== "DIBATALKAN";
-
-    if (filter === "AKTIF") return isOngoingActive;
-    if (filter === "RIWAYAT") return !isOngoingActive;
+    const ongoing = isBookingOngoingActive(b);
+    if (filter === "AKTIF") return ongoing;
+    if (filter === "RIWAYAT") return !ongoing;
     return true;
   });
 
-  const activeCount = bookings.filter(
-    (b) =>
-      b.status === "AKTIF" &&
-      b.trip.status !== "SELESAI" &&
-      b.trip.status !== "DIBATALKAN"
-  ).length;
+  const activeCount = bookings.filter(isBookingOngoingActive).length;
 
   return (
     <div className="space-y-4">
@@ -221,39 +306,45 @@ export function StudentBookingHistory() {
       ) : (
         <div className="space-y-3">
           {filteredBookings.map((booking) => {
-            const isBookingCancelled = booking.status === "DIBATALKAN";
+            const isDimmed =
+              booking.status === "DIBATALKAN" ||
+              booking.status === "KEDALUWARSA";
+            const tripAllowsCancel =
+              booking.trip.status !== "SELESAI" &&
+              booking.trip.status !== "DIBATALKAN";
             const msUntilDeparture =
               new Date(booking.trip.waktuBerangkat).getTime() - Date.now();
             const canCancel =
-              booking.status === "AKTIF" &&
-              booking.trip.status !== "SELESAI" &&
-              booking.trip.status !== "DIBATALKAN" &&
-              msUntilDeparture > TWO_HOURS_MS;
+              tripAllowsCancel &&
+              (booking.status === "MENUNGGU_BAYAR" ||
+                (booking.status === "LUNAS" &&
+                  msUntilDeparture > TWO_HOURS_MS));
+
+            const hargaPerKursi = booking.hargaPerKursi ?? booking.trip.tarif;
+            const totalBayar =
+              booking.totalBayar ?? hargaPerKursi * booking.jumlahKursi;
 
             return (
               <div
                 key={booking.id}
                 className={`bg-cream-card border rounded-2xl p-4 shadow-sm space-y-3 ${
-                  isBookingCancelled
+                  isDimmed
                     ? "border-cream-border opacity-80"
+                    : booking.status === "MENUNGGU_BAYAR"
+                    ? "border-amber-300"
                     : "border-cream-border"
                 }`}
               >
-                {/* Header ID & Status */}
-                <div className="flex items-center justify-between gap-2 flex-wrap">
+                {/* Header ID & Status Booking + Pembayaran + Trip */}
+                <div className="flex items-start justify-between gap-2 flex-wrap">
                   <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-stone-500">
                     BOOKING #{booking.id}
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`font-mono text-[10px] font-semibold uppercase px-2.5 py-0.5 rounded-full border ${
-                        isBookingCancelled
-                          ? "bg-red-100 text-red-900 border-red-200"
-                          : "bg-emerald-100 text-emerald-900 border-emerald-200"
-                      }`}
-                    >
-                      BOOKING {booking.status}
-                    </span>
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <BookingStatusPill status={booking.status} />
+                    {booking.payment && (
+                      <PaymentStatusPill status={booking.payment.status} />
+                    )}
                     <TripStatusPill status={booking.trip.status} />
                   </div>
                 </div>
@@ -290,7 +381,7 @@ export function StudentBookingHistory() {
                   </div>
                 </div>
 
-                {/* Detail Kursi, Titik Jemput Penumpang & Supir */}
+                {/* Detail Kursi, Nominal, Titik Jemput Penumpang & Supir */}
                 <div className="bg-cream rounded-xl p-3 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-stone-600">
@@ -302,12 +393,24 @@ export function StudentBookingHistory() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-stone-600">
-                      Kursi: <strong>{booking.jumlahKursi} kursi</strong>
+                      {booking.jumlahKursi} kursi ×{" "}
+                      {formatRupiah(hargaPerKursi)}
                     </span>
                     <span className="font-bold text-forest">
-                      {formatRupiah(booking.trip.tarif * booking.jumlahKursi)}
+                      {formatRupiah(totalBayar)}
                     </span>
                   </div>
+                  {booking.payment && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-stone-500">Status Pembayaran</span>
+                      <span className="font-mono text-[11px] font-semibold text-stone-800">
+                        {booking.payment.status}
+                        {booking.payment.paidAt
+                          ? ` • ${formatWaktuJadwal(booking.payment.paidAt)} WIB`
+                          : ""}
+                      </span>
+                    </div>
+                  )}
                   <div className="pt-1 border-t border-cream-border/80">
                     <span className="font-mono text-[9px] uppercase tracking-wider text-stone-400 block">
                       Titik Jemput Anda
@@ -319,26 +422,49 @@ export function StudentBookingHistory() {
                 </div>
 
                 {/* Aksi */}
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <Link
-                    href={`/student/trips/${booking.tripId}`}
-                    className="font-mono text-[11px] font-semibold text-forest hover:underline"
-                  >
-                    Lihat Detail Trip →
-                  </Link>
-
-                  {canCancel && (
-                    <button
-                      type="button"
-                      disabled={cancellingId === booking.id}
-                      onClick={() => handleCancel(booking)}
-                      className="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-700 font-mono text-[10px] font-semibold transition-colors disabled:opacity-50"
+                <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                  <div className="flex items-center gap-3">
+                    <Link
+                      href={`/student/trips/${booking.tripId}`}
+                      className="font-mono text-[11px] font-semibold text-forest hover:underline"
                     >
-                      {cancellingId === booking.id
-                        ? "Membatalkan..."
-                        : "Batalkan"}
-                    </button>
-                  )}
+                      Detail Trip →
+                    </Link>
+                    {booking.payment && booking.status !== "MENUNGGU_BAYAR" && (
+                      <Link
+                        href={`/booking/${booking.id}/bayar`}
+                        className="font-mono text-[11px] font-semibold text-stone-600 hover:underline"
+                      >
+                        Detail Pembayaran
+                      </Link>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 ml-auto">
+                    {booking.status === "MENUNGGU_BAYAR" && (
+                      <Link
+                        href={`/booking/${booking.id}/bayar`}
+                        className="px-3 py-1.5 rounded-lg bg-forest hover:bg-forest-dark text-white font-mono text-[10px] font-semibold transition-colors shadow-sm"
+                      >
+                        Bayar Sekarang →
+                      </Link>
+                    )}
+
+                    {canCancel && (
+                      <button
+                        type="button"
+                        disabled={cancellingId === booking.id}
+                        onClick={() => handleCancel(booking)}
+                        className="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-700 font-mono text-[10px] font-semibold transition-colors disabled:opacity-50"
+                      >
+                        {cancellingId === booking.id
+                          ? "Membatalkan..."
+                          : booking.status === "LUNAS"
+                          ? "Batalkan & Refund"
+                          : "Batalkan"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );

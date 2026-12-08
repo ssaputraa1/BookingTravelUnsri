@@ -7,6 +7,7 @@ import {
   requireRole,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { expireStaleBookings } from "@/lib/services/booking";
 import {
   createTripSchema,
   parseHhMmToMinutes,
@@ -28,6 +29,7 @@ function getWibMinutesOfDay(date: Date): number {
 export async function GET(request: Request) {
   try {
     await requireRole(Role.MAHASISWA, Role.SUPIR, Role.ADMIN);
+    await expireStaleBookings();
 
     const { searchParams } = new URL(request.url);
     const query = tripSearchQuerySchema.parse({

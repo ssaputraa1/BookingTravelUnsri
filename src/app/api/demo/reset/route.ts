@@ -1,4 +1,4 @@
-// DEMO ONLY: Endpoint terproteksi untuk menjalankan ulang seed database saat DEMO_MODE=true
+// DEMO ONLY: Endpoint terproteksi untuk menjalankan ulang seed database (termasuk ledger) saat DEMO_MODE=true
 import { Role } from "@prisma/client";
 import { NextResponse } from "next/server";
 import {
@@ -12,12 +12,23 @@ import {
 } from "@/lib/auth";
 import { isDemoModeEnabled } from "@/lib/demo";
 import { prisma } from "@/lib/prisma";
-import { runDatabaseSeed } from "@/lib/seed-runner";
+import { jalankanSeedLengkap } from "@/lib/services/seed";
 
 export const dynamic = "force-dynamic";
 
+// DEMO ONLY: Penjaga agar klik ganda tombol Reset data demo tidak menjalankan dua seed bersamaan
+let resetInProgress = false;
+
 // DEMO ONLY: POST /api/demo/reset — hanya aktif saat DEMO_MODE=true dan user sudah login
 export async function POST() {
+  if (resetInProgress) {
+    return NextResponse.json(
+      { error: "Proses reset data demo sedang berjalan. Tunggu beberapa detik." },
+      { status: 409 }
+    );
+  }
+
+  resetInProgress = true;
   try {
     // DEMO ONLY: Tolak jika DEMO_MODE bukan true
     if (!isDemoModeEnabled()) {
@@ -34,7 +45,7 @@ export async function POST() {
       Role.ADMIN
     );
 
-    const summary = await runDatabaseSeed(prisma);
+    const summary = await jalankanSeedLengkap(prisma);
 
     // DEMO ONLY: Perbarui token JWT dengan ID user baru hasil seed agar sesi tetap aktif
     const reseededUser = await prisma.user.findUnique({
@@ -44,7 +55,8 @@ export async function POST() {
 
     const response = NextResponse.json(
       {
-        message: "Data demo berhasil direset ke kondisi awal.",
+        message:
+          "Data demo (termasuk pembayaran, penarikan, dan ledger) berhasil direset ke kondisi awal.",
         summary,
         sessionPreserved: Boolean(reseededUser),
       },
@@ -65,5 +77,7 @@ export async function POST() {
     return response;
   } catch (error) {
     return handleApiError(error);
+  } finally {
+    resetInProgress = false;
   }
 }
